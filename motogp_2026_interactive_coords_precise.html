@@ -1,0 +1,142 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>2026 MotoGP Map with Accurate Circuit Coordinates</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+body { margin:0; background:#0c0d11; color:white; font-family:Arial; }
+#map { width:100%; height:65vh; }
+#panel { padding:12px; }
+.controls {
+  display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap;
+}
+button {
+  background:#1e1f26; color:white; padding:8px 14px;
+  border:1px solid #555; border-radius:8px; cursor:pointer;
+}
+button:hover { background:#2c2f38; }
+select {
+  background:#1e1f26; color:white; padding:8px;
+  border-radius:8px; border:1px solid #555;
+}
+.timeline { display:flex; overflow-x:auto; gap:6px; padding:10px; }
+.timeline button {
+  background:#1c1f26; color:white; border:1px solid #555;
+  padding:6px 10px; border-radius:12px; cursor:pointer; white-space:nowrap;
+}
+.timeline button.active {
+  background:#2563eb; border-color:white;
+}
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<div id="panel">
+
+  <div class="controls">
+    <button id="prevBtn">Previous</button>
+    <button id="nextBtn">Next</button>
+
+    <select id="raceSelect"></select>
+  </div>
+
+  <h2 id="title"></h2>
+  <div id="details"></div>
+</div>
+
+<div class="timeline" id="timeline"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+// 2026 MotoGP races with coordinates centred on the actual circuits
+const races = [
+  {r:1,date:"1 Mar 2026",gp:"Thailand GP",city:"Chang International Circuit",lat:14.9579714,lng:103.0849254},
+  {r:2,date:"22 Mar 2026",gp:"Brazil GP",city:"Autódromo Ayrton Senna (Goiânia)",lat:-16.71749722222222,lng:-49.18866666666666},
+  {r:3,date:"29 Mar 2026",gp:"Americas GP",city:"Circuit of the Americas",lat:30.133883,lng:-97.641144},
+  {r:4,date:"12 Apr 2026",gp:"Qatar GP",city:"Lusail International Circuit",lat:25.488276,lng:51.449528},
+  {r:5,date:"26 Apr 2026",gp:"Spanish GP",city:"Circuito de Jerez",lat:36.7104122,lng:-6.0328725},
+  {r:6,date:"10 May 2026",gp:"French GP",city:"Bugatti Circuit Le Mans",lat:47.9535245,lng:0.2131207},
+  {r:7,date:"17 May 2026",gp:"Catalan GP",city:"Circuit de Barcelona-Catalunya",lat:41.56866388888889,lng:2.256666666666667},
+  {r:8,date:"31 May 2026",gp:"Italian GP",city:"Mugello Circuit",lat:43.9975,lng:11.371944444444445},
+  {r:9,date:"7 Jun 2026",gp:"Hungarian GP",city:"Balaton Park Circuit",lat:47.006388888888885,lng:18.203611111111112},
+  {r:10,date:"21 Jun 2026",gp:"Czech GP",city:"Automotodrom Brno",lat:49.2030,lng:16.5640},
+  {r:11,date:"28 Jun 2026",gp:"Dutch TT",city:"TT Circuit Assen",lat:52.95699722222223,lng:6.520663888888889},
+  {r:12,date:"12 Jul 2026",gp:"German GP",city:"Sachsenring",lat:50.7920,lng:12.6860},
+  {r:13,date:"9 Aug 2026",gp:"British GP",city:"Silverstone Circuit",lat:52.0733,lng:-1.0142},
+  {r:14,date:"30 Aug 2026",gp:"Aragon GP",city:"MotorLand Aragón",lat:41.0662,lng:-0.1910},
+  {r:15,date:"13 Sep 2026",gp:"San Marino GP",city:"Misano World Circuit",lat:43.9622,lng:12.6877},
+  {r:16,date:"20 Sep 2026",gp:"Austrian GP",city:"Red Bull Ring",lat:47.2197,lng:14.7647},
+  {r:17,date:"4 Oct 2026",gp:"Japanese GP",city:"Motegi",lat:36.5300,lng:140.2300},
+  {r:18,date:"11 Oct 2026",gp:"Indonesian GP",city:"Mandalika",lat:-8.8360,lng:116.2790},
+  {r:19,date:"25 Oct 2026",gp:"Australian GP",city:"Phillip Island",lat:-38.4911,lng:145.2370},
+  {r:20,date:"1 Nov 2026",gp:"Malaysian GP",city:"Sepang",lat:2.7606,lng:101.7381},
+  {r:21,date:"15 Nov 2026",gp:"Portuguese GP",city:"Portimão",lat:37.2270,lng:-8.6267},
+  {r:22,date:"22 Nov 2026",gp:"Valencian GP",city:"Circuit Ricardo Tormo",lat:39.4890,lng:-0.6267}
+];
+
+// Map
+const map = L.map('map').setView([20,0],2);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(map);
+
+// Markers
+const markers = races.map(r => L.marker([r.lat,r.lng]).addTo(map));
+
+// Highlight circle
+const highlight = L.circleMarker([0,0], {radius:12,color:"yellow",weight:3,fillOpacity:0.1}).addTo(map);
+
+// UI Elements
+const timeline = document.getElementById("timeline");
+const raceSelect = document.getElementById("raceSelect");
+const title = document.getElementById("title");
+const details = document.getElementById("details");
+const prevBtn = document.getElementById("prevBtn");
+const nextBtn = document.getElementById("nextBtn");
+
+// Populate timeline and dropdown
+races.forEach((r,i)=>{
+    const btn = document.createElement("button");
+    btn.id = "btn"+i;
+    btn.textContent = "R"+r.r+" "+r.gp;
+    btn.onclick = () => selectRace(i);
+    timeline.appendChild(btn);
+
+    const opt = document.createElement("option");
+    opt.value = i;
+    opt.text = "Round "+r.r+" — "+r.gp;
+    raceSelect.appendChild(opt);
+});
+
+let current = 0;
+
+// Select race
+function selectRace(i) {
+    current = i;
+    const r = races[i];
+    highlight.setLatLng([r.lat,r.lng]);
+    map.setView([r.lat,r.lng], 4, {animate:true});
+
+    title.textContent = "Round "+r.r+" • "+r.gp;
+    details.textContent = r.city+" • "+r.date;
+
+    raceSelect.value = i;
+
+    document.querySelectorAll(".timeline button").forEach(b=>b.classList.remove("active"));
+    document.getElementById("btn"+i).classList.add("active");
+}
+
+// Event listeners
+raceSelect.onchange = ()=> selectRace(parseInt(raceSelect.value));
+prevBtn.onclick = ()=> selectRace((current-1+22)%22);
+nextBtn.onclick = ()=> selectRace((current+1)%22);
+
+// Default start
+selectRace(0);
+</script>
+
+</body>
+</html>
